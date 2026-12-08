@@ -1,3 +1,4 @@
+
 const bcrypt = require('bcrypt');
 const pool = require('../config/db');
 const sendVerificationOtp = require('./otpService');
@@ -6,10 +7,10 @@ const jwt = require('jsonwebtoken');
 const registerUser = async (userData) => {
     const { full_name, email, phone, password, role } = userData;
 
-    // Hash the user's password
+    // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Create an unverified user account
+    // Create an unverified account
     const result = await pool.query(
         `INSERT INTO users
         (full_name, email, phone, password, role, is_email_verified)
@@ -26,7 +27,7 @@ const registerUser = async (userData) => {
 
     const user = result.rows[0];
 
-    // Send email verification OTP
+    // Send verification OTP
     await sendVerificationOtp(user.email);
 
     return {
@@ -44,7 +45,10 @@ const loginUser = async (email, password) => {
     );
 
     if (result.rows.length === 0) {
-        return { success: false, message: 'Invalid email or password.' };
+        return {
+            success: false,
+            message: 'Invalid email or password.'
+        };
     }
 
     const user = result.rows[0];
@@ -53,24 +57,47 @@ const loginUser = async (email, password) => {
     const isMatch = await bcrypt.compare(password, user.password);
 
     if (!isMatch) {
-        return { success: false, message: 'Invalid email or password.' };
+        return {
+            success: false,
+            message: 'Invalid email or password.'
+        };
+    }
+
+    // Check account status
+    if (user.account_status === 'suspended') {
+        return {
+            success: false,
+            statusCode: 403,
+            message: 'Your account has been suspended.'
+        };
+    }
+
+    if (user.account_status === 'removed') {
+        return {
+            success: false,
+            statusCode: 403,
+            message: 'Your account has been removed.'
+        };
     }
 
     // Check email verification
     if (!user.is_email_verified) {
-        return { success: false, message: 'Please verify your email before logging in.' };
+        return {
+            success: false,
+            message: 'Please verify your email before logging in.'
+        };
     }
 
-    // Generate JWT token
-   const token = jwt.sign(
-    {
-        id: user.id,
-        role: user.role,
-        token_version: user.token_version
-    },
-    process.env.JWT_SECRET,
-    { expiresIn: '1d' }
-);
+    // Generate JWT
+    const token = jwt.sign(
+        {
+            id: user.id,
+            role: user.role,
+            token_version: user.token_version
+        },
+        process.env.JWT_SECRET,
+        { expiresIn: '1d' }
+    );
 
     return {
         success: true,
@@ -101,4 +128,8 @@ const logoutUser = async (userId) => {
 };
 
 
-module.exports = { registerUser, loginUser, logoutUser };
+module.exports = {
+    registerUser,
+    loginUser,
+    logoutUser
+};

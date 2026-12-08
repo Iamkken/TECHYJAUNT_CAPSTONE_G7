@@ -10,6 +10,8 @@ const serviceCategoryRoutes = require('./routes/serviceCategoryRoutes');
 const artisanSearchRoutes = require('./routes/artisanSearchRoutes');
 const subscriptionRoutes = require('./routes/subscriptionRoutes');
 const expireSubscriptions = require('./services/subscriptionExpiryService');
+const complaintRoutes = require('./routes/complaintRoutes');
+const notificationRoutes = require('./routes/notificationRoutes');
 
 const app = express();
 
@@ -59,6 +61,12 @@ app.use('/api/customer/artisans', artisanSearchRoutes);
 
 // Subscription routes
 app.use('/api/subscriptions', subscriptionRoutes);
+
+// Customer and artisan complaint routes
+app.use('/api/complaints', complaintRoutes);
+
+// Customer and artisan notification routes
+app.use('/api/notifications', notificationRoutes);
 
 
 app.get('/', (req, res) => {

@@ -1,15 +1,17 @@
+
 const { registerSchema, loginSchema } = require('../validations/authValidation');
+
 const {
     registerUser,
     loginUser,
     logoutUser
 } = require('../services/authService');
+
 const verifyOtp = require('../services/verifyOtpService');
 
 
 const register = async (req, res) => {
     try {
-        // Validate registration details
         const { error } = registerSchema.validate(req.body);
 
         if (error) {
@@ -18,7 +20,6 @@ const register = async (req, res) => {
             });
         }
 
-        // Register the user
         const result = await registerUser(req.body);
 
         return res.status(201).json(result);
@@ -82,7 +83,7 @@ const login = async (req, res) => {
         const result = await loginUser(email, password);
 
         if (!result.success) {
-            return res.status(401).json(result);
+            return res.status(result.statusCode || 401).json(result);
         }
 
         return res.status(200).json(result);

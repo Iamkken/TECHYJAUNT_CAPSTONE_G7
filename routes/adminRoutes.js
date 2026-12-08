@@ -11,6 +11,12 @@ const {
     reviewVerification
 } = require('../controllers/adminVerificationController');
 
+const {
+    getComplaints,
+    resolve
+} = require('../controllers/complaintController');
+
+
 // Admin dashboard
 router.get(
     '/dashboard',
@@ -46,5 +52,23 @@ router.put(
     authorizeRoles('admin'),
     reviewVerification
 );
+
+
+// Admin retrieves all complaints.
+router.get(
+    '/complaints',
+    authenticateUser,
+    authorizeRoles('admin'),
+    getComplaints
+);
+
+// Admin resolves a complaint.
+router.put(
+    '/complaints/:complaintId/resolve',
+    authenticateUser,
+    authorizeRoles('admin'),
+    resolve
+);
+
 
 module.exports = router;
