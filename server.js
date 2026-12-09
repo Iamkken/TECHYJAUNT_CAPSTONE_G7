@@ -12,6 +12,7 @@ const subscriptionRoutes = require('./routes/subscriptionRoutes');
 const expireSubscriptions = require('./services/subscriptionExpiryService');
 const complaintRoutes = require('./routes/complaintRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
+const cors = require('cors');
 
 const app = express();
 
@@ -21,6 +22,7 @@ const pool = require('./config/db');
 const authRoutes = require('./routes/authRoutes');
 
 app.use(express.json());
+app.use(cors());
 
 // Run subscription expiry checks when the server starts.
 const runSubscriptionExpiry = async () => {
