@@ -4,7 +4,7 @@ const bcrypt = require('bcrypt');
 const pool = require('../config/db');
 const sendEmail = require('./emailService');
 
-const sendVerificationOtp = async (email) => {
+const sendVerificationOtp = async (email, db = pool) => {
     // Generate a random six-digit OTP
     const otp = crypto.randomInt(100000, 1000000).toString();
 
@@ -15,7 +15,7 @@ const sendVerificationOtp = async (email) => {
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     // Save OTP hash in the database
-    await pool.query(
+    await db.query(
         `INSERT INTO email_otps (email, otp_hash, expires_at, attempts, verified_at)
          VALUES ($1, $2, $3, 0, NULL)
          ON CONFLICT (email)

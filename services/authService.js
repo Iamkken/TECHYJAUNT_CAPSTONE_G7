@@ -4,37 +4,64 @@ const pool = require('../config/db');
 const sendVerificationOtp = require('./otpService');
 const jwt = require('jsonwebtoken');
 
+
+
 const registerUser = async (userData) => {
     const { full_name, email, phone, password, role } = userData;
 
-    // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const client = await pool.connect();
 
-    // Create an unverified account
-    const result = await pool.query(
-        `INSERT INTO users
-        (full_name, email, phone, password, role, is_email_verified)
-        VALUES ($1, $2, $3, $4, $5, FALSE)
-        RETURNING id, full_name, email, role`,
-        [
-            full_name,
-            email.toLowerCase(),
-            phone,
-            hashedPassword,
-            role
-        ]
-    );
+    try {
+        // Hash password
+        const hashedPassword = await bcrypt.hash(password, 10);
 
-    const user = result.rows[0];
+        // Start database transaction
+        await client.query('BEGIN');
 
-    // Send verification OTP
-    await sendVerificationOtp(user.email);
+        // Create an unverified account
+        const result = await client.query(
+            `INSERT INTO users
+            (full_name, email, phone, password, role, is_email_verified)
+            VALUES ($1, $2, $3, $4, $5, FALSE)
+            RETURNING id, full_name, email, role`,
+            [
+                full_name,
+                email.toLowerCase(),
+                phone,
+                hashedPassword,
+                role
+            ]
+        );
 
-    return {
-        message: 'Registration successful. Please verify your email.',
-        user
-    };
+        const user = result.rows[0];
+
+        // Save OTP and send verification email
+        await sendVerificationOtp(user.email, client);
+
+        // Commit only after successful email sending
+        await client.query('COMMIT');
+
+        return {
+            message: 'Registration successful. Please verify your email.',
+            user
+        };
+
+    } catch (error) {
+        // Undo account and OTP creation if anything fails
+        try {
+            await client.query('ROLLBACK');
+        } catch (rollbackError) {
+            console.error('Registration rollback failed:', rollbackError);
+        }
+
+        throw error;
+
+    } finally {
+        // Release database connection
+        client.release();
+    }
 };
+
 
 
 const loginUser = async (email, password) => {
