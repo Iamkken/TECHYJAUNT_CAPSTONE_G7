@@ -79,7 +79,8 @@ const getVerificationDocuments = async (req, res) => {
         const documentTypes = [
             'government_id',
             'selfie',
-            'proof_of_address'
+            'proof_of_address',
+            'referee_id'
         ];
 
         const documents = {};

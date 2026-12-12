@@ -23,14 +23,14 @@ const uploadVerificationDocuments = multer({
     storage,
     fileFilter,
     limits: {
-        fileSize: 2 * 1024 * 1024,
-        files: 3
+        fileSize: 1 * 1024 * 1024,
+        files: 4
     }
 }).fields([
     { name: 'government_id', maxCount: 1 },
     { name: 'selfie', maxCount: 1 },
-    { name: 'proof_of_address', maxCount: 1 }
+    { name: 'proof_of_address', maxCount: 1 },
+    { name: 'referee_id', maxCount: 1 }
 ]);
 
 module.exports = uploadVerificationDocuments;
-
