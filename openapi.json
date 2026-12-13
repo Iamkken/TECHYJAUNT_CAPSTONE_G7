@@ -1,0 +1,2800 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "HomeTrust API Documentation",
+    "version": "1.0.0",
+    "description": "API documentation for the HomeTrust application."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3011",
+      "description": "Local development server"
+    },
+    {
+      "url": "https://hometrust-backend-7wir.onrender.com",
+      "description": "Production server"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "paths": {
+    "/api/subscriptions/plans": {
+      "get": {
+        "summary": "Get available subscription plans",
+        "description": "Public endpoint that retrieves available plans, prices and listing priorities.",
+        "tags": [
+          "Subscriptions"
+        ],
+        "responses": {
+          "200": {
+            "description": "Subscription plans retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "plans": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "plan_name": {
+                            "type": "string",
+                            "example": "standard"
+                          },
+                          "amount": {
+                            "type": "number",
+                            "example": 7500
+                          },
+                          "listing_priority": {
+                            "type": "integer",
+                            "example": 2
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unable to retrieve subscription plans."
+          }
+        }
+      }
+    },
+    "/api/subscriptions/subscribe": {
+      "post": {
+        "summary": "Submit a subscription request",
+        "description": "Artisan-only endpoint. Checks the artisan profile and selected plan. The current implementation does not activate subscriptions through this endpoint. Use initialize-payment and verify-payment for paid plans.\n",
+        "tags": [
+          "Subscriptions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "plan_name"
+                ],
+                "properties": {
+                  "plan_name": {
+                    "type": "string",
+                    "enum": [
+                      "basic",
+                      "standard",
+                      "premium"
+                    ],
+                    "example": "standard"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Subscription request processed."
+          },
+          "400": {
+            "description": "Invalid request, missing artisan profile, unknown plan, default Basic plan, or payment integration required.\n"
+          },
+          "401": {
+            "description": "Authentication required or invalid token."
+          },
+          "403": {
+            "description": "Artisan permission required."
+          },
+          "500": {
+            "description": "Unable to process subscription."
+          }
+        }
+      }
+    },
+    "/api/subscriptions/initialize-payment": {
+      "post": {
+        "summary": "Initialize a subscription payment",
+        "description": "Initializes a Paystack transaction for a Standard or Premium subscription. Returns a payment URL and reference for the frontend.\n",
+        "tags": [
+          "Subscriptions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "plan_name"
+                ],
+                "properties": {
+                  "plan_name": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "premium"
+                    ],
+                    "example": "standard"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Payment initialized successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Payment initialized successfully."
+                    },
+                    "payment_url": {
+                      "type": "string",
+                      "format": "uri",
+                      "example": "https://checkout.paystack.com/example"
+                    },
+                    "reference": {
+                      "type": "string",
+                      "example": "HTSUB1234567890abcdef123456"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid subscription plan."
+          },
+          "401": {
+            "description": "Authentication required or invalid token."
+          },
+          "403": {
+            "description": "Artisan permission required."
+          },
+          "500": {
+            "description": "Unable to initialize subscription payment."
+          }
+        }
+      }
+    },
+    "/api/subscriptions/verify-payment": {
+      "post": {
+        "summary": "Verify subscription payment",
+        "description": "Verifies a Paystack transaction using its reference. The reference must belong to the authenticated artisan. A successful verification activates the subscription.\n",
+        "tags": [
+          "Subscriptions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reference"
+                ],
+                "properties": {
+                  "reference": {
+                    "type": "string",
+                    "example": "HTSUB1234567890abcdef123456"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Payment verified or previously processed successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Subscription activated successfully."
+                    },
+                    "subscription": {
+                      "type": "object",
+                      "properties": {
+                        "plan_name": {
+                          "type": "string",
+                          "example": "standard"
+                        },
+                        "amount": {
+                          "type": "number",
+                          "example": 7500
+                        },
+                        "start_date": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "expiry_date": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or invalid reference, payment cannot be processed again, or Paystack transaction verification failed.\n"
+          },
+          "401": {
+            "description": "Authentication required or invalid token."
+          },
+          "403": {
+            "description": "Artisan permission required."
+          },
+          "500": {
+            "description": "Unable to verify payment."
+          }
+        }
+      }
+    },
+    "/api/subscriptions/my-subscription": {
+      "get": {
+        "summary": "Get my current subscription",
+        "description": "Retrieves the authenticated artisan's current active paid subscription. If no active paid subscription exists, the artisan is returned with the default Basic plan.\n",
+        "tags": [
+          "Subscriptions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Subscription retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "subscription": {
+                      "type": "object",
+                      "properties": {
+                        "artisan_id": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "plan_name": {
+                          "type": "string",
+                          "example": "basic"
+                        },
+                        "amount": {
+                          "type": "number",
+                          "example": 0
+                        },
+                        "listing_priority": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "status": {
+                          "type": "string",
+                          "example": "default"
+                        },
+                        "start_date": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "expiry_date": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or invalid token."
+          },
+          "403": {
+            "description": "Artisan permission required."
+          },
+          "404": {
+            "description": "Artisan profile not found."
+          },
+          "500": {
+            "description": "Unable to retrieve subscription."
+          }
+        }
+      }
+    },
+    "/api/service-categories": {
+      "post": {
+        "summary": "Create a service category",
+        "description": "Creates a new service category. Admin access required.",
+        "tags": [
+          "Service Categories"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 100,
+                    "example": "Plumbing"
+                  },
+                  "description": {
+                    "type": "string",
+                    "example": "Plumbing installation and repair services."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Service category created successfully."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Authentication required or invalid token."
+          },
+          "403": {
+            "description": "Admin permission required."
+          },
+          "409": {
+            "description": "This service category already exists."
+          },
+          "500": {
+            "description": "Server error."
+          }
+        }
+      },
+      "get": {
+        "summary": "Get all service categories",
+        "description": "Retrieves all service categories in alphabetical order. Public access.",
+        "tags": [
+          "Service Categories"
+        ],
+        "responses": {
+          "200": {
+            "description": "Service categories retrieved successfully."
+          },
+          "500": {
+            "description": "Server error."
+          }
+        }
+      }
+    },
+    "/api/service-categories/{id}": {
+      "put": {
+        "summary": "Update a service category",
+        "description": "Updates an existing category. Admin access required.",
+        "tags": [
+          "Service Categories"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Service category ID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "minProperties": 1,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 100,
+                    "example": "Electrical"
+                  },
+                  "description": {
+                    "type": "string",
+                    "example": "Electrical installation and repair services."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Service category updated successfully."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Authentication required or invalid token."
+          },
+          "403": {
+            "description": "Admin permission required."
+          },
+          "404": {
+            "description": "Service category not found."
+          },
+          "409": {
+            "description": "This service category already exists."
+          },
+          "500": {
+            "description": "Server error."
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a service category",
+        "description": "Deletes a category if it is not linked to existing records. Admin access required.",
+        "tags": [
+          "Service Categories"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Service category ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Service category deleted successfully."
+          },
+          "401": {
+            "description": "Authentication required or invalid token."
+          },
+          "403": {
+            "description": "Admin permission required."
+          },
+          "404": {
+            "description": "Service category not found."
+          },
+          "409": {
+            "description": "Cannot delete this category because it is linked to existing records."
+          },
+          "500": {
+            "description": "Server error."
+          }
+        }
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "summary": "Get my notifications",
+        "description": "Retrieves notifications belonging to the authenticated customer or artisan, newest first. Retrieving notifications does not mark them as read.",
+        "tags": [
+          "Notifications"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notifications retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "total": {
+                      "type": "integer",
+                      "example": 2
+                    },
+                    "notifications": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "example": 1
+                          },
+                          "title": {
+                            "type": "string",
+                            "example": "Complaint Update"
+                          },
+                          "message": {
+                            "type": "string",
+                            "example": "Your complaint has been resolved."
+                          },
+                          "is_read": {
+                            "type": "boolean",
+                            "example": false
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "User role not permitted."
+          },
+          "500": {
+            "description": "Unable to retrieve notifications."
+          }
+        }
+      }
+    },
+    "/api/customer/dashboard": {
+      "get": {
+        "summary": "Get customer dashboard",
+        "description": "Returns the authenticated customer's dashboard information.",
+        "tags": [
+          "Customer"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Customer dashboard retrieved successfully.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "message": "Welcome to the HomeTrust Customer Dashboard.",
+                  "user": {
+                    "id": 12,
+                    "role": "customer"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked authentication token."
+          },
+          "403": {
+            "description": "User does not have customer access or account is suspended or removed."
+          }
+        }
+      }
+    },
+    "/api/customer/bookings": {
+      "post": {
+        "summary": "Create a booking",
+        "description": "Submits a booking request to an artisan. The customer ID is obtained from the authenticated user's token. New bookings default to pending status.",
+        "tags": [
+          "Customer"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "artisan_id",
+                  "category_id",
+                  "service_description",
+                  "service_location",
+                  "preferred_date"
+                ],
+                "properties": {
+                  "artisan_id": {
+                    "type": "integer",
+                    "example": 1
+                  },
+                  "category_id": {
+                    "type": "integer",
+                    "example": 1
+                  },
+                  "service_description": {
+                    "type": "string",
+                    "minLength": 10,
+                    "example": "Repair a leaking kitchen pipe."
+                  },
+                  "service_location": {
+                    "type": "string",
+                    "minLength": 5,
+                    "example": "Ikorodu, Lagos"
+                  },
+                  "preferred_date": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2027-01-15"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Booking request submitted successfully.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "message": "Booking request submitted successfully.",
+                  "booking": {
+                    "id": 25,
+                    "customer_id": 12,
+                    "artisan_id": 1,
+                    "category_id": 1,
+                    "service_description": "Repair a leaking kitchen pipe.",
+                    "service_location": "Ikorodu, Lagos",
+                    "preferred_date": "2027-01-15",
+                    "status": "pending",
+                    "created_at": "2026-12-13T20:00:00",
+                    "updated_at": "2026-12-13T20:00:00"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or invalid artisan or service category."
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked authentication token."
+          },
+          "403": {
+            "description": "User does not have customer access or account is suspended or removed."
+          },
+          "500": {
+            "description": "Server error."
+          }
+        }
+      },
+      "get": {
+        "summary": "Get customer bookings",
+        "description": "Retrieves bookings belonging to the authenticated customer, ordered by creation date with the newest first.",
+        "tags": [
+          "Customer"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Customer bookings retrieved successfully.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "count": 1,
+                  "bookings": [
+                    {
+                      "id": 25,
+                      "customer_id": 12,
+                      "artisan_id": 1,
+                      "category_id": 1,
+                      "service_description": "Repair a leaking kitchen pipe.",
+                      "service_location": "Ikorodu, Lagos",
+                      "preferred_date": "2027-01-15",
+                      "status": "pending",
+                      "created_at": "2026-12-13T20:00:00",
+                      "updated_at": "2026-12-13T20:00:00",
+                      "artisan_name": "Kay Sleek Concept",
+                      "category_name": "Plumbing"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked authentication token."
+          },
+          "403": {
+            "description": "User does not have customer access or account is suspended or removed."
+          },
+          "500": {
+            "description": "Unable to retrieve customer bookings."
+          }
+        }
+      }
+    },
+    "/api/customer/reviews": {
+      "post": {
+        "summary": "Submit a review",
+        "description": "Submits a review for a booking belonging to the authenticated customer. The booking must have completed status. Only one review is permitted per booking.",
+        "tags": [
+          "Customer"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "booking_id",
+                  "rating"
+                ],
+                "properties": {
+                  "booking_id": {
+                    "type": "integer",
+                    "example": 25
+                  },
+                  "rating": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5,
+                    "example": 5
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "nullable": true,
+                    "example": "Excellent service. The artisan was professional."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Review submitted successfully.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "message": "Review submitted successfully.",
+                  "review": {
+                    "id": 8,
+                    "booking_id": 25,
+                    "customer_id": 12,
+                    "artisan_id": 1,
+                    "rating": 5,
+                    "comment": "Excellent service. The artisan was professional.",
+                    "created_at": "2026-12-13T20:00:00"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or booking does not belong to the customer or is not completed."
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked authentication token."
+          },
+          "403": {
+            "description": "User does not have customer access or account is suspended or removed."
+          },
+          "409": {
+            "description": "A review has already been submitted for this booking."
+          },
+          "500": {
+            "description": "Unable to submit review."
+          }
+        }
+      }
+    },
+    "/api/complaints": {
+      "post": {
+        "summary": "Submit a complaint",
+        "description": "Allows an authenticated customer or artisan to report another customer or artisan.",
+        "tags": [
+          "Complaints"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reported_user_id",
+                  "subject",
+                  "description"
+                ],
+                "properties": {
+                  "reported_user_id": {
+                    "type": "integer",
+                    "example": 25
+                  },
+                  "booking_id": {
+                    "type": "integer",
+                    "example": 12
+                  },
+                  "subject": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 150,
+                    "example": "Poor service delivery"
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 10,
+                    "example": "The artisan failed to complete the agreed work."
+                  },
+                  "evidence_url": {
+                    "type": "string",
+                    "format": "uri",
+                    "example": "https://example.com/evidence.jpg"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Complaint submitted successfully."
+          },
+          "400": {
+            "description": "Validation error or invalid complaint participants."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "User role not permitted."
+          },
+          "500": {
+            "description": "Unable to submit complaint."
+          }
+        }
+      }
+    },
+    "/api/complaints/my-complaints": {
+      "get": {
+        "summary": "Get my submitted complaints",
+        "description": "Retrieves complaints submitted by the authenticated customer or artisan.",
+        "tags": [
+          "Complaints"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complaints retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "total": {
+                      "type": "integer",
+                      "example": 2
+                    },
+                    "complaints": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "reported_user_id": {
+                            "type": "integer"
+                          },
+                          "reported_user_name": {
+                            "type": "string"
+                          },
+                          "reported_user_role": {
+                            "type": "string",
+                            "enum": [
+                              "customer",
+                              "artisan"
+                            ]
+                          },
+                          "booking_id": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "subject": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "evidence_url": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "admin_action": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "User role not permitted."
+          },
+          "500": {
+            "description": "Unable to retrieve complaints."
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "summary": "Register a new user",
+        "tags": [
+          "Authentication"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "full_name",
+                  "email",
+                  "phone",
+                  "password",
+                  "role"
+                ],
+                "properties": {
+                  "full_name": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 150,
+                    "example": "John Doe"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 150,
+                    "example": "john@example.com"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "minLength": 7,
+                    "maxLength": 20,
+                    "example": "08012345678"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 100,
+                    "example": "Password123"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "customer",
+                      "artisan"
+                    ],
+                    "example": "customer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registration successful. Verification email sent.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "message": "Registration successful. Please verify your email.",
+                  "user": {
+                    "id": 12,
+                    "full_name": "John Doe",
+                    "email": "john@example.com",
+                    "role": "customer"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid registration details."
+          },
+          "409": {
+            "description": "Email address is already registered."
+          },
+          "500": {
+            "description": "Registration failed."
+          }
+        }
+      }
+    },
+    "/api/auth/verify-email": {
+      "post": {
+        "summary": "Verify a user's email address",
+        "tags": [
+          "Authentication"
+        ],
+        "description": "Verifies the user's email using the OTP sent during registration. The OTP expires according to its stored expiry time, and a maximum of five incorrect attempts is permitted.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email",
+                  "otp"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "example": "john@example.com"
+                  },
+                  "otp": {
+                    "type": "string",
+                    "example": "123456"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Email verified successfully.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "message": "Email verified successfully."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing fields, incorrect or expired OTP, or email verification failure."
+          },
+          "500": {
+            "description": "Email verification failed."
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "summary": "Log in a user",
+        "tags": [
+          "Authentication"
+        ],
+        "description": "Requires a verified email. Five failed login attempts per IP are allowed within a 15-minute window.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "example": "john@example.com"
+                  },
+                  "password": {
+                    "type": "string",
+                    "example": "Password123"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful. Returns a JWT valid for one day.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "message": "Login successful.",
+                  "token": "YOUR_JWT_TOKEN",
+                  "user": {
+                    "id": 12,
+                    "full_name": "John Doe",
+                    "email": "john@example.com",
+                    "role": "customer"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body."
+          },
+          "401": {
+            "description": "Invalid email or password, or email not verified."
+          },
+          "403": {
+            "description": "Account suspended or removed."
+          },
+          "429": {
+            "description": "Too many failed login attempts from this IP address."
+          },
+          "500": {
+            "description": "Login failed."
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "summary": "Log out the authenticated user",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Logged out successfully. Existing token is invalidated.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "message": "Logged out successfully."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token."
+          },
+          "403": {
+            "description": "Account suspended or removed."
+          },
+          "500": {
+            "description": "Unable to log out."
+          }
+        }
+      }
+    },
+    "/api/auth/forgot-password": {
+      "post": {
+        "summary": "Request a password reset OTP",
+        "tags": [
+          "Authentication"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "example": "john@example.com"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password reset request processed.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "message": "If the account exists, a password reset OTP has been sent."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid email address."
+          },
+          "500": {
+            "description": "Unable to process password reset request."
+          }
+        }
+      }
+    },
+    "/api/auth/verify-reset-otp": {
+      "post": {
+        "summary": "Verify a password reset OTP",
+        "tags": [
+          "Authentication"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email",
+                  "otp"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "example": "john@example.com"
+                  },
+                  "otp": {
+                    "type": "string",
+                    "minLength": 6,
+                    "maxLength": 6,
+                    "pattern": "^[0-9]+$",
+                    "example": "123456"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OTP verified. Returns a temporary password reset token.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "message": "OTP verified successfully.",
+                  "reset_token": "64_character_hexadecimal_token"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid, expired, incorrect or already-used OTP."
+          },
+          "500": {
+            "description": "Unable to verify password reset OTP."
+          }
+        }
+      }
+    },
+    "/api/auth/reset-password": {
+      "post": {
+        "summary": "Reset a user's password",
+        "tags": [
+          "Authentication"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email",
+                  "reset_token",
+                  "new_password"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "example": "john@example.com"
+                  },
+                  "reset_token": {
+                    "type": "string",
+                    "minLength": 64,
+                    "maxLength": 64,
+                    "pattern": "^[0-9a-fA-F]{64}$",
+                    "example": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+                  },
+                  "new_password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 100,
+                    "example": "NewPassword123"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password reset successfully. Previous sessions are invalidated.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "message": "Password reset successfully. Please log in again."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid reset request, token or password."
+          },
+          "500": {
+            "description": "Unable to reset password."
+          }
+        }
+      }
+    },
+    "/api/customer/artisans": {
+      "get": {
+        "summary": "Search and retrieve verified artisans",
+        "description": "Public endpoint that retrieves approved artisans whose email addresses are verified. Supports optional category and location filters. Results are ordered by active subscription listing priority, followed by newest profile creation date.\n",
+        "tags": [
+          "Artisan Search"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter by service category name. Partial, case-insensitive matching.",
+            "example": "Plumbing"
+          },
+          {
+            "in": "query",
+            "name": "location",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter by artisan location. Partial, case-insensitive matching.",
+            "example": "Ikorodu"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Artisans retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "count": {
+                      "type": "integer",
+                      "example": 2
+                    },
+                    "artisans": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "example": 1
+                          },
+                          "business_name": {
+                            "type": "string",
+                            "example": "Kay Sleek Concept"
+                          },
+                          "bio": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "years_of_experience": {
+                            "type": "integer",
+                            "example": 5
+                          },
+                          "location": {
+                            "type": "string",
+                            "example": "Ikorodu"
+                          },
+                          "verification_status": {
+                            "type": "string",
+                            "example": "approved"
+                          },
+                          "listing_priority": {
+                            "type": "integer",
+                            "example": 3
+                          },
+                          "service_categories": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "example": [
+                              "Plumbing",
+                              "Electrical"
+                            ]
+                          },
+                          "availability": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "day_of_week": {
+                                  "type": "string",
+                                  "example": "Monday"
+                                },
+                                "start_time": {
+                                  "type": "string",
+                                  "example": "09:00:00"
+                                },
+                                "end_time": {
+                                  "type": "string",
+                                  "example": "17:00:00"
+                                },
+                                "is_available": {
+                                  "type": "boolean",
+                                  "example": true
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unable to retrieve artisans."
+          }
+        }
+      }
+    },
+    "/api/artisan/dashboard": {
+      "get": {
+        "summary": "Get artisan dashboard",
+        "tags": [
+          "Artisan"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Artisan dashboard retrieved successfully"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Artisan access required"
+          }
+        }
+      }
+    },
+    "/api/artisan/profile": {
+      "post": {
+        "summary": "Create artisan profile",
+        "tags": [
+          "Artisan"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "business_name",
+                  "years_of_experience",
+                  "location",
+                  "address"
+                ],
+                "properties": {
+                  "business_name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 150,
+                    "example": "Kay Sleek Concept"
+                  },
+                  "bio": {
+                    "type": "string",
+                    "example": "Professional home maintenance and repairs."
+                  },
+                  "years_of_experience": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 80,
+                    "example": 5
+                  },
+                  "location": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 150,
+                    "example": "Ikorodu"
+                  },
+                  "address": {
+                    "type": "string",
+                    "minLength": 5,
+                    "example": "15 Example Street, Ikorodu, Lagos"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Artisan profile created successfully"
+          },
+          "400": {
+            "description": "Invalid profile information"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Artisan access required"
+          },
+          "409": {
+            "description": "Artisan profile already exists"
+          }
+        }
+      },
+      "get": {
+        "summary": "Get artisan profile",
+        "tags": [
+          "Artisan"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Artisan profile retrieved successfully, including availability"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Artisan access required"
+          },
+          "404": {
+            "description": "Artisan profile not found"
+          }
+        }
+      },
+      "put": {
+        "summary": "Update artisan profile",
+        "description": "Submit at least one profile field. Supplying availability replaces the existing availability schedule.",
+        "tags": [
+          "Artisan"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "minProperties": 1,
+                "properties": {
+                  "business_name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 150
+                  },
+                  "bio": {
+                    "type": "string"
+                  },
+                  "years_of_experience": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 80
+                  },
+                  "location": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 150
+                  },
+                  "address": {
+                    "type": "string",
+                    "minLength": 5
+                  },
+                  "availability": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "day_of_week",
+                        "start_time",
+                        "end_time"
+                      ],
+                      "properties": {
+                        "day_of_week": {
+                          "type": "string",
+                          "enum": [
+                            "Monday",
+                            "Tuesday",
+                            "Wednesday",
+                            "Thursday",
+                            "Friday",
+                            "Saturday",
+                            "Sunday"
+                          ]
+                        },
+                        "start_time": {
+                          "type": "string",
+                          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                          "example": "09:00"
+                        },
+                        "end_time": {
+                          "type": "string",
+                          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                          "example": "17:00"
+                        },
+                        "is_available": {
+                          "type": "boolean",
+                          "default": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Artisan profile updated successfully"
+          },
+          "400": {
+            "description": "Invalid profile information"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Artisan access required"
+          },
+          "404": {
+            "description": "Artisan profile not found"
+          }
+        }
+      }
+    },
+    "/api/artisan/services": {
+      "post": {
+        "summary": "Assign service categories to artisan",
+        "description": "Adds service categories to the artisan's existing assignments. Existing assignments are not removed.",
+        "tags": [
+          "Artisan"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "category_ids"
+                ],
+                "properties": {
+                  "category_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "example": [
+                      1,
+                      2
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Service categories assigned successfully"
+          },
+          "400": {
+            "description": "Invalid category IDs"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Artisan access required"
+          },
+          "404": {
+            "description": "Artisan profile not found"
+          }
+        }
+      },
+      "get": {
+        "summary": "Get artisan service categories",
+        "tags": [
+          "Artisan"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Artisan service categories retrieved successfully"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Artisan access required"
+          }
+        }
+      }
+    },
+    "/api/artisan/bookings": {
+      "get": {
+        "summary": "Get artisan bookings",
+        "description": "Retrieves bookings belonging to the authenticated artisan, newest first.",
+        "tags": [
+          "Artisan"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bookings retrieved successfully"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Artisan access required"
+          },
+          "500": {
+            "description": "Unable to retrieve bookings"
+          }
+        }
+      }
+    },
+    "/api/artisan/bookings/{bookingId}/respond": {
+      "put": {
+        "summary": "Accept or decline a booking request",
+        "tags": [
+          "Artisan"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bookingId",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Booking ID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "accepted",
+                      "declined"
+                    ],
+                    "example": "accepted"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Booking response submitted successfully"
+          },
+          "400": {
+            "description": "Invalid booking status"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Artisan access required"
+          },
+          "404": {
+            "description": "Booking not found or no longer pending"
+          },
+          "500": {
+            "description": "Unable to process booking response"
+          }
+        }
+      }
+    },
+    "/api/artisan/bookings/{bookingId}/status": {
+      "put": {
+        "summary": "Update booking status",
+        "description": "Permitted transitions are accepted to in_progress, and in_progress to completed.",
+        "tags": [
+          "Artisan"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bookingId",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Booking ID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "in_progress",
+                      "completed"
+                    ],
+                    "example": "in_progress"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Booking status updated successfully"
+          },
+          "400": {
+            "description": "Invalid status or booking status transition"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Artisan access required"
+          },
+          "500": {
+            "description": "Unable to update booking status"
+          }
+        }
+      }
+    },
+    "/api/artisan/reviews": {
+      "get": {
+        "summary": "Get artisan reviews and rating summary",
+        "tags": [
+          "Artisan"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reviews and rating summary retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "summary": {
+                      "type": "object",
+                      "properties": {
+                        "total_reviews": {
+                          "type": "string",
+                          "example": "5"
+                        },
+                        "average_rating": {
+                          "type": "string",
+                          "example": "4.60"
+                        }
+                      }
+                    },
+                    "reviews": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "booking_id": {
+                            "type": "integer"
+                          },
+                          "rating": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 5
+                          },
+                          "comment": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "customer_name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Artisan access required"
+          },
+          "500": {
+            "description": "Unable to retrieve reviews"
+          }
+        }
+      }
+    },
+    "/api/artisan/verification": {
+      "post": {
+        "summary": "Submit artisan verification documents",
+        "description": "Upload four required documents. Each file must be JPG, PNG or PDF and must not exceed 1 MB. A rejected application may be resubmitted; pending or approved applications cannot be resubmitted.",
+        "tags": [
+          "Artisan"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "referee_name",
+                  "referee_phone",
+                  "service_details",
+                  "government_id",
+                  "selfie",
+                  "proof_of_address",
+                  "referee_id"
+                ],
+                "properties": {
+                  "referee_name": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 150,
+                    "example": "John Doe"
+                  },
+                  "referee_phone": {
+                    "type": "string",
+                    "minLength": 7,
+                    "maxLength": 20,
+                    "example": "08012345678"
+                  },
+                  "service_details": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 2000,
+                    "example": "I provide professional plumbing and pipe installation services."
+                  },
+                  "government_id": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "selfie": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "proof_of_address": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "referee_id": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Verification documents submitted successfully"
+          },
+          "400": {
+            "description": "Invalid details or required documents missing"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Artisan access required"
+          },
+          "404": {
+            "description": "Artisan profile not found"
+          },
+          "409": {
+            "description": "Verification application already pending or approved"
+          },
+          "500": {
+            "description": "Unable to submit verification documents"
+          }
+        }
+      }
+    },
+    "/api/admin/dashboard": {
+      "get": {
+        "summary": "Get admin dashboard",
+        "description": "Returns the HomeTrust admin dashboard welcome message.",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Admin dashboard retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Welcome to the HomeTrust Admin Dashboard."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Admin access required."
+          }
+        }
+      }
+    },
+    "/api/admin/verifications/pending": {
+      "get": {
+        "summary": "Get pending artisan verifications",
+        "description": "Retrieves all pending artisan verification submissions, ordered by submission date, oldest first.",
+        "tags": [
+          "Admin - Verifications"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pending verifications retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "total": {
+                      "type": "integer",
+                      "example": 2
+                    },
+                    "verifications": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "verification_id": {
+                            "type": "integer"
+                          },
+                          "artisan_id": {
+                            "type": "integer"
+                          },
+                          "referee_name": {
+                            "type": "string"
+                          },
+                          "referee_phone": {
+                            "type": "string"
+                          },
+                          "service_details": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "example": "pending"
+                          },
+                          "submitted_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "full_name": {
+                            "type": "string"
+                          },
+                          "email": {
+                            "type": "string",
+                            "format": "email"
+                          },
+                          "phone": {
+                            "type": "string"
+                          },
+                          "business_name": {
+                            "type": "string"
+                          },
+                          "location": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Admin access required."
+          },
+          "500": {
+            "description": "Unable to retrieve pending verifications."
+          }
+        }
+      }
+    },
+    "/api/admin/verifications/{verificationId}/documents": {
+      "get": {
+        "summary": "Retrieve artisan verification documents",
+        "description": "Generates temporary authenticated Cloudinary download links for the four verification documents. Links expire after 5 minutes.",
+        "tags": [
+          "Admin - Verifications"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "verificationId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Verification submission ID."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verification document links retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "verification_id": {
+                      "type": "integer"
+                    },
+                    "status": {
+                      "type": "string",
+                      "example": "pending"
+                    },
+                    "documents": {
+                      "type": "object",
+                      "properties": {
+                        "government_id": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "selfie": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "proof_of_address": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "referee_id": {
+                          "type": "string",
+                          "format": "uri"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid verification ID."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Admin access required."
+          },
+          "404": {
+            "description": "Verification submission not found."
+          },
+          "500": {
+            "description": "Unable to retrieve verification documents."
+          }
+        }
+      }
+    },
+    "/api/admin/verifications/{verificationId}/review": {
+      "put": {
+        "summary": "Review artisan verification",
+        "description": "Allows an admin to approve or reject a pending artisan verification submission.",
+        "tags": [
+          "Admin - Verifications"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "verificationId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Verification submission ID."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "approved",
+                      "rejected"
+                    ],
+                    "example": "approved"
+                  },
+                  "rejection_reason": {
+                    "type": "string",
+                    "example": "Proof of address could not be verified."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Artisan verification reviewed successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Artisan verification approved successfully."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid status or missing rejection reason."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Admin access required."
+          },
+          "404": {
+            "description": "Verification submission not found."
+          },
+          "409": {
+            "description": "Verification has already been reviewed."
+          },
+          "500": {
+            "description": "Unable to review verification submission."
+          }
+        }
+      }
+    },
+    "/api/admin/complaints": {
+      "get": {
+        "summary": "Get all complaints",
+        "description": "Retrieves all submitted complaints for administrative review, newest first.",
+        "tags": [
+          "Admin - Complaints"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All complaints retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "total": {
+                      "type": "integer",
+                      "example": 5
+                    },
+                    "complaints": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "reporter_id": {
+                            "type": "integer"
+                          },
+                          "reporter_name": {
+                            "type": "string"
+                          },
+                          "reporter_role": {
+                            "type": "string"
+                          },
+                          "reported_user_id": {
+                            "type": "integer"
+                          },
+                          "reported_user_name": {
+                            "type": "string"
+                          },
+                          "reported_user_role": {
+                            "type": "string"
+                          },
+                          "booking_id": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "subject": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "evidence_url": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "admin_action": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Admin access required."
+          },
+          "500": {
+            "description": "Unable to retrieve complaints."
+          }
+        }
+      }
+    },
+    "/api/admin/complaints/{complaintId}/resolve": {
+      "put": {
+        "summary": "Resolve a complaint",
+        "description": "Closes a complaint and records the administrative action. Suspension or removal also updates the reported user's account status.",
+        "tags": [
+          "Admin - Complaints"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "complaintId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "ID of the complaint to resolve."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "dismissed",
+                      "warning",
+                      "suspended",
+                      "removed"
+                    ],
+                    "example": "warning"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Complaint resolved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Complaint resolved successfully."
+                    },
+                    "complaint": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "status": {
+                          "type": "string",
+                          "example": "closed"
+                        },
+                        "admin_action": {
+                          "type": "string",
+                          "example": "warning"
+                        },
+                        "updated_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid complaint ID or request body."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Admin access required."
+          },
+          "404": {
+            "description": "Complaint not found."
+          },
+          "409": {
+            "description": "Complaint has already been resolved."
+          },
+          "500": {
+            "description": "Unable to resolve complaint."
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Subscriptions",
+      "description": "Artisan subscription plans and Paystack payments"
+    },
+    {
+      "name": "Service Categories",
+      "description": "Service category management"
+    },
+    {
+      "name": "Customer",
+      "description": "Customer dashboard, bookings and reviews"
+    },
+    {
+      "name": "Authentication",
+      "description": "User registration, login, email verification and password management"
+    },
+    {
+      "name": "Artisan Search",
+      "description": "Public artisan discovery and search"
+    },
+    {
+      "name": "Artisan",
+      "description": "Artisan dashboard, profile, services, bookings, reviews and verification"
+    }
+  ]
+}

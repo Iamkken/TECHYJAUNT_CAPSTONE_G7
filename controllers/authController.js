@@ -83,6 +83,11 @@ const login = async (req, res) => {
         const result = await loginUser(email, password);
 
         if (!result.success) {
+
+            if (result.message === 'Invalid email or password.') {
+                req.loginFailed = true;
+            }
+
             return res.status(result.statusCode || 401).json(result);
         }
 

@@ -1,5 +1,7 @@
 
 const express = require('express');
+const swaggerUi = require('swagger-ui-express');
+const swaggerSpec = require('./config/swagger');
 require('dotenv').config();
 const authenticateUser = require('./middleware/authMiddleware');
 const authorizeRoles = require('./middleware/roleMiddleware');
@@ -15,6 +17,7 @@ const notificationRoutes = require('./routes/notificationRoutes');
 const cors = require('cors');
 
 const app = express();
+app.set('trust proxy', 1);
 
 const PORT = process.env.PORT || 3011;
 
@@ -23,6 +26,9 @@ const authRoutes = require('./routes/authRoutes');
 
 app.use(express.json());
 app.use(cors());
+
+// Swagger API documentation
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 // Run subscription expiry checks when the server starts.
 const runSubscriptionExpiry = async () => {
