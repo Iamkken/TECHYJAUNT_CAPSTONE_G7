@@ -31,6 +31,11 @@ app.use(cors());
 // Swagger API documentation
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
+// OpenAPI JSON specification
+app.get('/openapi.json', (req, res) => {
+    res.json(swaggerSpec);
+});
+
 // Run subscription expiry checks when the server starts.
 const runSubscriptionExpiry = async () => {
     try {
