@@ -10,8 +10,6 @@ const {
     getMyComplaintsController
 } = require('../controllers/complaintController');
 
-
-
 /**
  * @swagger
  * /api/complaints:
@@ -37,6 +35,7 @@ const {
  *                 example: 25
  *               booking_id:
  *                 type: integer
+ *                 nullable: true
  *                 example: 12
  *               subject:
  *                 type: string
@@ -50,18 +49,69 @@ const {
  *               evidence_url:
  *                 type: string
  *                 format: uri
+ *                 nullable: true
  *                 example: https://example.com/evidence.jpg
  *     responses:
  *       201:
  *         description: Complaint submitted successfully.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Complaint submitted successfully.
+ *                 complaint:
+ *                   type: object
+ *                   properties:
+ *                     id:
+ *                       type: integer
+ *                     reported_user_id:
+ *                       type: integer
+ *                     booking_id:
+ *                       type: integer
+ *                       nullable: true
+ *                     subject:
+ *                       type: string
+ *                     description:
+ *                       type: string
+ *                     evidence_url:
+ *                       type: string
+ *                       nullable: true
+ *                     status:
+ *                       type: string
+ *                       example: open
+ *                     created_at:
+ *                       type: string
+ *                       format: date-time
  *       400:
  *         description: Validation error or invalid complaint participants.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  *       401:
  *         description: Authentication required.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/AuthenticationError'
  *       403:
  *         description: User role not permitted.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/AuthenticationError'
  *       500:
  *         description: Unable to submit complaint.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  *
  * /api/complaints/my-complaints:
  *   get:
@@ -113,6 +163,20 @@ const {
  *                       admin_action:
  *                         type: string
  *                         nullable: true
+ *                       complaint_type:
+ *                         type: string
+ *                         enum: [general, completion_dispute]
+ *                       resolution_outcome:
+ *                         type: string
+ *                         nullable: true
+ *                         enum: [customer_satisfied, artisan_must_rework, customer_claim_rejected]
+ *                       resolution_notes:
+ *                         type: string
+ *                         nullable: true
+ *                       resolved_at:
+ *                         type: string
+ *                         format: date-time
+ *                         nullable: true
  *                       created_at:
  *                         type: string
  *                         format: date-time
@@ -121,15 +185,24 @@ const {
  *                         format: date-time
  *       401:
  *         description: Authentication required.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/AuthenticationError'
  *       403:
  *         description: User role not permitted.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/AuthenticationError'
  *       500:
- *         description: Unable to retrieve complaints.
+ *         description: Unable to retrieve your complaints.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  */
 
-
-
-// Customers and artisans can submit complaints.
 router.post(
     '/',
     authenticateUser,
@@ -137,13 +210,11 @@ router.post(
     submitComplaint
 );
 
-// Customers and artisans view their submitted complaints.
 router.get(
     '/my-complaints',
     authenticateUser,
     authorizeRoles('customer', 'artisan'),
     getMyComplaintsController
 );
-
 
 module.exports = router;

@@ -14,6 +14,7 @@ const subscriptionRoutes = require('./routes/subscriptionRoutes');
 const expireSubscriptions = require('./services/subscriptionExpiryService');
 const complaintRoutes = require('./routes/complaintRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
+const messageRoutes = require('./routes/messageRoutes');
 const cors = require('cors');
 
 const app = express();
@@ -75,6 +76,9 @@ app.use('/api/complaints', complaintRoutes);
 
 // Customer and artisan notification routes
 app.use('/api/notifications', notificationRoutes);
+
+// Customer and artisan messaging routes
+app.use('/api/messages', messageRoutes);
 
 
 app.get('/', (req, res) => {

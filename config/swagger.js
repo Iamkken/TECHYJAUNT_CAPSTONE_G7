@@ -29,6 +29,34 @@ const options = {
                     scheme: 'bearer',
                     bearerFormat: 'JWT'
                 }
+            },
+
+            schemas: {
+                ErrorResponse: {
+                    type: 'object',
+                    properties: {
+                        success: {
+                            type: 'boolean',
+                            example: false
+                        },
+                        message: {
+                            type: 'string',
+                            example: 'An error occurred.'
+                        }
+                    },
+                    required: ['success', 'message']
+                },
+
+                AuthenticationError: {
+                    type: 'object',
+                    properties: {
+                        message: {
+                            type: 'string',
+                            example: 'Invalid or expired token.'
+                        }
+                    },
+                    required: ['message']
+                }
             }
         }
     },

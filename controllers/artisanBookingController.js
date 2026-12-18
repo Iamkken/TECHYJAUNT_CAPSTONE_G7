@@ -71,10 +71,10 @@ const changeBookingStatus = async (req, res) => {
         const { status } = req.body;
         const { bookingId } = req.params;
 
-        if (!['in_progress', 'completed'].includes(status)) {
+        if (!['in_progress', 'awaiting_customer_confirmation'].includes(status)) {
             return res.status(400).json({
                 success: false,
-                message: 'Status must be in_progress or completed.'
+                message: 'Status must be in_progress or awaiting_customer_confirmation.'
             });
         }
 

@@ -42,6 +42,7 @@ const respondToBooking = async (userId, bookingId, status) => {
 
 
 
+
 const updateBookingStatus = async (userId, bookingId, status) => {
     const result = await pool.query(
         `UPDATE bookings b
@@ -56,7 +57,7 @@ const updateBookingStatus = async (userId, bookingId, status) => {
             AND (
                 (b.status = 'accepted' AND $1 = 'in_progress')
                 OR
-                (b.status = 'in_progress' AND $1 = 'completed')
+                (b.status = 'in_progress' AND $1 = 'awaiting_customer_confirmation')
             )
          RETURNING b.*`,
         [status, userId, bookingId]

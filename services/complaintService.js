@@ -93,6 +93,10 @@ const getAllComplaints = async () => {
             c.evidence_url,
             c.status,
             c.admin_action,
+            c.complaint_type,
+            c.resolution_outcome,
+            c.resolution_notes,
+            c.resolved_at,
             c.created_at,
             c.updated_at
          FROM complaints c
@@ -124,6 +128,10 @@ const getMyComplaints = async (reporterId) => {
             c.evidence_url,
             c.status,
             c.admin_action,
+            c.complaint_type,
+            c.resolution_outcome,
+            c.resolution_notes,
+            c.resolved_at,
             c.created_at,
             c.updated_at
          FROM complaints c
@@ -150,10 +158,16 @@ const resolveComplaint = async (complaintId, adminAction) => {
 
         // Lock the complaint while it is being resolved.
         const complaintResult = await client.query(
-            `SELECT id, reporter_id, reported_user_id, subject, status
-FROM complaints
-WHERE id = $1
-FOR UPDATE`,
+            `SELECT
+    id,
+    reporter_id,
+    reported_user_id,
+    subject,
+    status,
+    complaint_type
+ FROM complaints
+ WHERE id = $1
+ FOR UPDATE`,
             [complaintId]
         );
 
@@ -162,6 +176,12 @@ FOR UPDATE`,
         }
 
         const complaint = complaintResult.rows[0];
+
+        if (complaint.complaint_type === 'completion_dispute') {
+            throw new Error(
+                'Completion disputes must be handled through the dedicated resolution process.'
+            );
+        }
 
         if (complaint.status === 'closed') {
             throw new Error('This complaint has already been resolved.');
@@ -189,34 +209,34 @@ FOR UPDATE`,
         );
 
         // Notify the user who submitted the complaint.
-await client.query(
-    `INSERT INTO notifications (user_id, title, message)
+        await client.query(
+            `INSERT INTO notifications (user_id, title, message)
      VALUES ($1, $2, $3)`,
-    [
-        complaint.reporter_id,
-        'Complaint Update',
-        `Your complaint #${complaintId} (${complaint.subject}) has been resolved. Admin action: ${adminAction}.`
-    ]
-);
+            [
+                complaint.reporter_id,
+                'Complaint Update',
+                `Your complaint #${complaintId} (${complaint.subject}) has been resolved. Admin action: ${adminAction}.`
+            ]
+        );
 
-// Notify the reported user when a warning or account action is issued.
-if (['warning', 'suspended', 'removed'].includes(adminAction)) {
-    const messages = {
-        warning: 'An administrative warning has been issued regarding your account following a complaint review.',
-        suspended: 'Your account has been suspended following an administrative complaint review.',
-        removed: 'Your account has been marked as removed following an administrative complaint review.'
-    };
+        // Notify the reported user when a warning or account action is issued.
+        if (['warning', 'suspended', 'removed'].includes(adminAction)) {
+            const messages = {
+                warning: 'An administrative warning has been issued regarding your account following a complaint review.',
+                suspended: 'Your account has been suspended following an administrative complaint review.',
+                removed: 'Your account has been marked as removed following an administrative complaint review.'
+            };
 
-    await client.query(
-        `INSERT INTO notifications (user_id, title, message)
+            await client.query(
+                `INSERT INTO notifications (user_id, title, message)
          VALUES ($1, $2, $3)`,
-        [
-            complaint.reported_user_id,
-            'Account Notice',
-            messages[adminAction]
-        ]
-    );
-}
+                [
+                    complaint.reported_user_id,
+                    'Account Notice',
+                    messages[adminAction]
+                ]
+            );
+        }
 
         await client.query('COMMIT');
 
@@ -236,8 +256,160 @@ if (['warning', 'suspended', 'removed'].includes(adminAction)) {
 };
 
 
+
+
+const resolveCompletionDispute = async (complaintId, resolutionData) => {
+    const client = await pool.connect();
+
+    try {
+        await client.query('BEGIN');
+
+        const complaintResult = await client.query(
+            `SELECT
+                id,
+                booking_id,
+                status,
+                complaint_type
+             FROM complaints
+             WHERE id = $1
+             FOR UPDATE`,
+            [complaintId]
+        );
+
+        if (complaintResult.rows.length === 0) {
+            throw new Error('Complaint not found.');
+        }
+
+        const complaint = complaintResult.rows[0];
+
+        if (complaint.complaint_type !== 'completion_dispute') {
+            throw new Error('This is not a completion dispute.');
+        }
+
+        if (complaint.status === 'closed') {
+            throw new Error('This completion dispute has already been closed.');
+        }
+
+        const bookingResult = await client.query(
+            `SELECT id, status
+             FROM bookings
+             WHERE id = $1
+             FOR UPDATE`,
+            [complaint.booking_id]
+        );
+
+        if (bookingResult.rows.length === 0) {
+            throw new Error('Associated booking not found.');
+        }
+
+        const booking = bookingResult.rows[0];
+
+        if (booking.status !== 'completion_disputed') {
+            throw new Error('Booking is not in completion-disputed status.');
+        }
+
+        await client.query(
+            `INSERT INTO completion_dispute_history (
+                complaint_id,
+                resolution_outcome,
+                resolution_notes
+            )
+            VALUES ($1, $2, $3)`,
+            [
+                complaintId,
+                resolutionData.resolution_outcome,
+                resolutionData.resolution_notes
+            ]
+        );
+
+        const nextBookingStatus =
+            resolutionData.resolution_outcome === 'artisan_must_rework'
+                ? 'in_progress'
+                : 'awaiting_customer_confirmation';
+
+        await client.query(
+            `UPDATE bookings
+     SET status = $1,
+         updated_at = CURRENT_TIMESTAMP
+     WHERE id = $2`,
+            [nextBookingStatus, booking.id]
+        );
+
+        const result = await client.query(
+            `UPDATE complaints
+             SET resolution_outcome = $1,
+                 resolution_notes = $2,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE id = $3
+             RETURNING id, booking_id, complaint_type, status,
+                       resolution_outcome, resolution_notes,
+                       resolved_at, updated_at`,
+            [
+                resolutionData.resolution_outcome,
+                resolutionData.resolution_notes,
+                complaintId
+            ]
+        );
+
+        await client.query('COMMIT');
+
+        return {
+            success: true,
+            message: 'Completion dispute investigation recorded successfully.',
+            complaint: result.rows[0]
+        };
+
+    } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+
+    } finally {
+        client.release();
+    }
+};
+
+
+
+const getCompletionDisputeHistory = async (complaintId) => {
+    const complaintResult = await pool.query(
+        `SELECT id, complaint_type
+         FROM complaints
+         WHERE id = $1`,
+        [complaintId]
+    );
+
+    if (complaintResult.rows.length === 0) {
+        throw new Error('Complaint not found.');
+    }
+
+    if (complaintResult.rows[0].complaint_type !== 'completion_dispute') {
+        throw new Error('This is not a completion dispute.');
+    }
+
+    const historyResult = await pool.query(
+        `SELECT
+            id,
+            complaint_id,
+            resolution_outcome,
+            resolution_notes,
+            investigated_at
+         FROM completion_dispute_history
+         WHERE complaint_id = $1
+         ORDER BY investigated_at ASC, id ASC`,
+        [complaintId]
+    );
+
+    return {
+        success: true,
+        complaint_id: Number(complaintId),
+        total: historyResult.rows.length,
+        history: historyResult.rows
+    };
+};
+
+
 module.exports = {
     submitComplaint,
     getAllComplaints,
-    resolveComplaint, getMyComplaints
+    resolveComplaint, getMyComplaints, resolveCompletionDispute, getCompletionDisputeHistory
 };

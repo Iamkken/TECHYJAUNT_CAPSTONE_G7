@@ -10,6 +10,14 @@ const { getMyBookings, respondToBookingRequest, changeBookingStatus } = require(
 const { getMyReviews } = require('../controllers/artisanReviewController');
 const { submitVerification } = require('../controllers/artisanVerificationController');
 const uploadVerificationDocuments = require('../middleware/uploadVerificationDocuments');
+const {
+    getPortfolio,
+    uploadPortfolio,
+    deletePortfolioImage
+} = require('../controllers/artisanPortfolioController');
+const { getDashboard } = require('../controllers/artisanDashboardController');
+
+const uploadPortfolioImages = require('../middleware/uploadPortfolioImages');
 
 
 
@@ -20,22 +28,50 @@ const uploadVerificationDocuments = require('../middleware/uploadVerificationDoc
  *   description: Artisan dashboard, profile, services, bookings, reviews and verification
  */
 
+
 /**
  * @swagger
  * /api/artisan/dashboard:
  *   get:
  *     summary: Get artisan dashboard
+ *     description: Returns booking statistics, services, portfolio images, reviews, average rating, verification status and unread notifications for the authenticated artisan.
  *     tags: [Artisan]
  *     security:
  *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: Artisan dashboard retrieved successfully
+ *         description: Artisan dashboard retrieved successfully.
+ *         content:
+ *           application/json:
+ *             example:
+ *               success: true
+ *               message: Artisan dashboard retrieved successfully.
+ *               dashboard:
+ *                 artisan_profile_id: 5
+ *                 business_name: Kay Sleek Concept
+ *                 verification_status: approved
+ *                 total_bookings: 10
+ *                 pending_bookings: 2
+ *                 accepted_bookings: 1
+ *                 declined_bookings: 1
+ *                 in_progress_bookings: 1
+ *                 awaiting_customer_confirmation: 1
+ *                 completion_disputed: 0
+ *                 completed_bookings: 3
+ *                 cancelled_bookings: 1
+ *                 total_services: 2
+ *                 total_portfolio_images: 4
+ *                 total_reviews: 3
+ *                 average_rating: 4.67
+ *                 unread_notifications: 2
  *       401:
- *         description: Authentication required
+ *         description: Missing, invalid, expired or revoked authentication token.
  *       403:
- *         description: Artisan access required
+ *         description: User does not have artisan access or account is suspended or removed.
+ *       500:
+ *         description: Failed to retrieve artisan dashboard.
  */
+
 
 /**
  * @swagger
@@ -293,7 +329,7 @@ const uploadVerificationDocuments = require('../middleware/uploadVerificationDoc
  * /api/artisan/bookings/{bookingId}/status:
  *   put:
  *     summary: Update booking status
- *     description: Permitted transitions are accepted to in_progress, and in_progress to completed.
+ *     description: Permitted transitions are accepted to in_progress, and in_progress to awaiting_customer_confirmation. Artisans cannot directly mark bookings as completed.
  *     tags: [Artisan]
  *     security:
  *       - bearerAuth: []
@@ -315,7 +351,7 @@ const uploadVerificationDocuments = require('../middleware/uploadVerificationDoc
  *             properties:
  *               status:
  *                 type: string
- *                 enum: [in_progress, completed]
+ *                 enum: [in_progress, awaiting_customer_confirmation]
  *                 example: in_progress
  *     responses:
  *       200:
@@ -386,6 +422,99 @@ const uploadVerificationDocuments = require('../middleware/uploadVerificationDoc
  *       500:
  *         description: Unable to retrieve reviews
  */
+
+/**
+ * @swagger
+ * /api/artisan/portfolio:
+ *   get:
+ *     summary: Get artisan portfolio images
+ *     description: Retrieves portfolio images belonging to the authenticated artisan.
+ *     tags: [Artisan]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Portfolio retrieved successfully
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Artisan access required
+ *       500:
+ *         description: Failed to retrieve portfolio
+ */
+
+/**
+ * @swagger
+ * /api/artisan/portfolio:
+ *   post:
+ *     summary: Upload artisan portfolio images
+ *     description: Uploads up to 10 portfolio images per request. Accepted formats are JPG, PNG and WEBP. Each image must not exceed 1 MB.
+ *     tags: [Artisan]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - images
+ *             properties:
+ *               images:
+ *                 type: array
+ *                 minItems: 1
+ *                 maxItems: 10
+ *                 items:
+ *                   type: string
+ *                   format: binary
+ *     responses:
+ *       201:
+ *         description: Portfolio images uploaded successfully
+ *       400:
+ *         description: No images supplied or invalid image format
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Artisan access required
+ *       404:
+ *         description: Artisan profile not found
+ *       500:
+ *         description: Failed to upload portfolio images
+ */
+
+/**
+ * @swagger
+ * /api/artisan/portfolio/{imageId}:
+ *   delete:
+ *     summary: Delete an artisan portfolio image
+ *     description: Deletes a portfolio image belonging to the authenticated artisan and removes its Cloudinary asset.
+ *     tags: [Artisan]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: imageId
+ *         required: true
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *         description: Portfolio image ID
+ *     responses:
+ *       200:
+ *         description: Portfolio image deleted successfully
+ *       400:
+ *         description: Invalid portfolio image ID
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Artisan access required
+ *       404:
+ *         description: Portfolio image not found
+ *       500:
+ *         description: Failed to delete portfolio image
+ */
+
 
 /**
  * @swagger
@@ -462,12 +591,7 @@ router.get(
     '/dashboard',
     authenticateUser,
     authorizeRoles('artisan'),
-    (req, res) => {
-        res.json({
-            message: 'Welcome to the HomeTrust Artisan Dashboard.',
-            user: req.user
-        });
-    }
+    getDashboard
 );
 
 
@@ -556,6 +680,33 @@ router.post(
     authorizeRoles('artisan'),
     uploadVerificationDocuments,
     submitVerification
+);
+
+// Get artisan's portfolio
+router.get(
+    '/portfolio',
+    authenticateUser,
+    authorizeRoles('artisan'),
+    getPortfolio
+);
+
+
+// Upload artisan portfolio images
+router.post(
+    '/portfolio',
+    authenticateUser,
+    authorizeRoles('artisan'),
+    uploadPortfolioImages,
+    uploadPortfolio
+);
+
+
+// Delete an artisan portfolio image
+router.delete(
+    '/portfolio/:imageId',
+    authenticateUser,
+    authorizeRoles('artisan'),
+    deletePortfolioImage
 );
 
 

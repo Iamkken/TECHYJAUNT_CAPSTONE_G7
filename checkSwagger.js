@@ -25,7 +25,11 @@ for (const [path, methods] of Object.entries(spec.paths || {})) {
         }
 
         const bodylessEndpoints = [
-            'POST /api/auth/logout'
+            'POST /api/auth/logout',
+            'PUT /api/customer/bookings/{bookingId}/confirm-completion',
+            'PUT /api/messages/bookings/{bookingId}/read',
+            'PUT /api/notifications/{notificationId}/read',
+            'PUT /api/notifications/read-all'
         ];
 
         if (

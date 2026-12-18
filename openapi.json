@@ -22,6 +22,37 @@
         "scheme": "bearer",
         "bearerFormat": "JWT"
       }
+    },
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": false
+          },
+          "message": {
+            "type": "string",
+            "example": "An error occurred."
+          }
+        },
+        "required": [
+          "success",
+          "message"
+        ]
+      },
+      "AuthenticationError": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Invalid or expired token."
+          }
+        },
+        "required": [
+          "message"
+        ]
+      }
     }
   },
   "paths": {
@@ -638,10 +669,266 @@
         }
       }
     },
+    "/api/notifications/{notificationId}/read": {
+      "put": {
+        "summary": "Mark one notification as read",
+        "description": "Marks a notification as read. Users can only update their own notifications. Repeated requests are safe.",
+        "tags": [
+          "Notifications"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notificationId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "ID of the notification."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notification marked as read."
+          },
+          "400": {
+            "description": "Invalid notification ID."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "User role not permitted."
+          },
+          "404": {
+            "description": "Notification not found."
+          },
+          "500": {
+            "description": "Unable to mark notification as read."
+          }
+        }
+      }
+    },
+    "/api/notifications/read-all": {
+      "put": {
+        "summary": "Mark all notifications as read",
+        "description": "Marks all unread notifications belonging to the authenticated customer or artisan as read.",
+        "tags": [
+          "Notifications"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All notifications marked as read."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "User role not permitted."
+          },
+          "500": {
+            "description": "Unable to mark all notifications as read."
+          }
+        }
+      }
+    },
+    "/api/messages/conversations": {
+      "get": {
+        "summary": "Get my conversations",
+        "description": "Retrieves conversations belonging to the authenticated customer or artisan, including the other participant's name, latest message, booking status, and unread message count. Contact details are not exposed.",
+        "tags": [
+          "Messaging"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Conversations retrieved successfully."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "User role not permitted."
+          },
+          "500": {
+            "description": "Unable to retrieve conversations."
+          }
+        }
+      }
+    },
+    "/api/messages/bookings/{bookingId}": {
+      "get": {
+        "summary": "Get messages for a booking",
+        "description": "Retrieves the conversation history for a booking. Only the customer and artisan associated with the booking can access it. Existing history remains accessible after the booking is completed, declined, or cancelled. Returns an empty message list if no conversation exists.",
+        "tags": [
+          "Messaging"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bookingId",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Booking ID."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Messages retrieved successfully."
+          },
+          "400": {
+            "description": "Invalid booking ID."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "User role not permitted."
+          },
+          "404": {
+            "description": "Booking not found or user is not a participant."
+          },
+          "500": {
+            "description": "Unable to retrieve messages."
+          }
+        }
+      },
+      "post": {
+        "summary": "Send a booking message",
+        "description": "Sends a message to the other participant in a booking. A conversation is created automatically when the first message is sent. Messaging is available only when the booking status is accepted, in_progress, awaiting_customer_confirmation, or completion_disputed. Messaging is blocked for pending, completed, declined, and cancelled bookings.",
+        "tags": [
+          "Messaging"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bookingId",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Booking ID."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "message"
+                ],
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "example": "Hello, I would like to confirm the service details."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Message sent successfully."
+          },
+          "400": {
+            "description": "Invalid booking ID or message."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "User role not permitted, or messaging is unavailable for this booking status."
+          },
+          "404": {
+            "description": "Booking not found or user is not a participant."
+          },
+          "500": {
+            "description": "Unable to send message."
+          }
+        }
+      }
+    },
+    "/api/messages/bookings/{bookingId}/read": {
+      "put": {
+        "summary": "Mark received booking messages as read",
+        "description": "Marks unread messages sent by the other participant as read. Only the customer or artisan associated with the booking can perform this action.",
+        "tags": [
+          "Messaging"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bookingId",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Booking ID."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Messages marked as read successfully."
+          },
+          "400": {
+            "description": "Invalid booking ID."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "User role not permitted."
+          },
+          "404": {
+            "description": "Booking not found or user is not a participant."
+          },
+          "500": {
+            "description": "Unable to mark messages as read."
+          }
+        }
+      }
+    },
     "/api/customer/dashboard": {
       "get": {
         "summary": "Get customer dashboard",
-        "description": "Returns the authenticated customer's dashboard information.",
+        "description": "Returns booking statistics, favourites, unread notifications and reviews belonging to the authenticated customer.",
         "tags": [
           "Customer"
         ],
@@ -656,10 +943,21 @@
             "content": {
               "application/json": {
                 "example": {
-                  "message": "Welcome to the HomeTrust Customer Dashboard.",
-                  "user": {
-                    "id": 12,
-                    "role": "customer"
+                  "success": true,
+                  "message": "Customer dashboard retrieved successfully.",
+                  "dashboard": {
+                    "total_bookings": 8,
+                    "pending_bookings": 1,
+                    "accepted_bookings": 1,
+                    "declined_bookings": 0,
+                    "in_progress_bookings": 1,
+                    "awaiting_customer_confirmation": 1,
+                    "completion_disputed": 0,
+                    "completed_bookings": 3,
+                    "cancelled_bookings": 1,
+                    "total_favourites": 4,
+                    "unread_notifications": 2,
+                    "total_reviews": 3
                   }
                 }
               }
@@ -670,6 +968,9 @@
           },
           "403": {
             "description": "User does not have customer access or account is suspended or removed."
+          },
+          "500": {
+            "description": "Failed to retrieve customer dashboard."
           }
         }
       }
@@ -816,6 +1117,188 @@
         }
       }
     },
+    "/api/customer/bookings/{bookingId}/cancel": {
+      "put": {
+        "summary": "Cancel a booking",
+        "description": "Allows the customer who owns a booking to cancel it. Cancellation is permitted only when the booking status is pending or accepted. A cancellation reason is required and stored with the booking.",
+        "tags": [
+          "Customer"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bookingId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "ID of the booking to cancel."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "example": "I no longer require the service."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Booking cancelled successfully."
+          },
+          "400": {
+            "description": "Invalid booking ID, invalid cancellation reason, or booking cannot be cancelled in its current status."
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked authentication token."
+          },
+          "403": {
+            "description": "User does not have customer access or account is suspended or removed."
+          },
+          "404": {
+            "description": "Booking not found or does not belong to the customer."
+          },
+          "500": {
+            "description": "Unable to cancel booking."
+          }
+        }
+      }
+    },
+    "/api/customer/bookings/{bookingId}/confirm-completion": {
+      "put": {
+        "summary": "Confirm booking completion",
+        "description": "Allows the customer who owns the booking to confirm that the artisan has completed the work. The booking must be awaiting_customer_confirmation. Confirmation changes its status to completed.",
+        "tags": [
+          "Customer"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bookingId",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID of the booking."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Booking completion confirmed successfully."
+          },
+          "400": {
+            "description": "Booking is not awaiting customer confirmation."
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked authentication token."
+          },
+          "403": {
+            "description": "User does not have customer access or account is suspended or removed."
+          },
+          "404": {
+            "description": "Booking not found or does not belong to the customer."
+          },
+          "500": {
+            "description": "Unable to confirm booking completion."
+          }
+        }
+      }
+    },
+    "/api/customer/bookings/{bookingId}/dispute-completion": {
+      "post": {
+        "summary": "Dispute booking completion",
+        "description": "Allows the customer who owns the booking to dispute reported completion. Creates a completion_dispute complaint and changes the booking status to completion_disputed. Only one completion dispute is permitted per booking.",
+        "tags": [
+          "Customer"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bookingId",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID of the booking."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "description"
+                ],
+                "properties": {
+                  "description": {
+                    "type": "string",
+                    "minLength": 10,
+                    "example": "The artisan has not completed the agreed repair."
+                  },
+                  "evidence_url": {
+                    "type": "string",
+                    "format": "uri",
+                    "example": "https://example.com/evidence.jpg"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Booking completion disputed successfully."
+          },
+          "400": {
+            "description": "Validation failed, booking is not awaiting customer confirmation, or a completion dispute already exists."
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked authentication token."
+          },
+          "403": {
+            "description": "User does not have customer access or account is suspended or removed."
+          },
+          "404": {
+            "description": "Booking not found or does not belong to the customer."
+          },
+          "500": {
+            "description": "Unable to dispute booking completion."
+          }
+        }
+      }
+    },
     "/api/customer/reviews": {
       "post": {
         "summary": "Submit a review",
@@ -899,6 +1382,307 @@
         }
       }
     },
+    "/api/customer/profile": {
+      "get": {
+        "summary": "Get customer profile",
+        "description": "Retrieves the authenticated customer's profile, including their city and area. Sensitive authentication fields are excluded.",
+        "tags": [
+          "Customer"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Customer profile retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "profile": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "full_name": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        },
+                        "city": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "area": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "role": {
+                          "type": "string",
+                          "example": "customer"
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "is_email_verified": {
+                          "type": "boolean"
+                        },
+                        "account_status": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked authentication token."
+          },
+          "403": {
+            "description": "User does not have customer access or account is suspended or removed."
+          },
+          "404": {
+            "description": "Customer profile not found."
+          },
+          "500": {
+            "description": "Unable to retrieve customer profile."
+          }
+        }
+      },
+      "put": {
+        "summary": "Update customer profile",
+        "description": "Updates the authenticated customer's full name, phone number, city, area, or any combination of these fields. At least one field must be supplied.",
+        "tags": [
+          "Customer"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "minProperties": 1,
+                "properties": {
+                  "full_name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 150,
+                    "example": "Kenneth Nwosu"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "minLength": 7,
+                    "maxLength": 20,
+                    "example": "+2348012345678"
+                  },
+                  "city": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 100,
+                    "example": "Lagos"
+                  },
+                  "area": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 100,
+                    "example": "Ikorodu"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Customer profile updated successfully."
+          },
+          "400": {
+            "description": "Validation failed or no update fields supplied."
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked authentication token."
+          },
+          "403": {
+            "description": "User does not have customer access or account is suspended or removed."
+          },
+          "404": {
+            "description": "Customer profile not found."
+          },
+          "500": {
+            "description": "Unable to update customer profile."
+          }
+        }
+      }
+    },
+    "/api/customer/favourites": {
+      "get": {
+        "summary": "Get customer favourites",
+        "description": "Retrieves the authenticated customer's saved artisans. Only artisans who are approved and have verified their email are returned. Artisan business names and profile details are retrieved from their current profiles.",
+        "tags": [
+          "Customer"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Customer favourites retrieved successfully.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "count": 1,
+                  "favourites": [
+                    {
+                      "id": 1,
+                      "artisan_id": 1,
+                      "business_name": "Kay Sleek Concept",
+                      "bio": "Professional plumbing services.",
+                      "location": "Ikorodu",
+                      "years_of_experience": 5,
+                      "verification_status": "approved",
+                      "created_at": "2026-12-17T08:00:00"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked authentication token."
+          },
+          "403": {
+            "description": "User does not have customer access or account is suspended or removed."
+          },
+          "500": {
+            "description": "Unable to retrieve favourites."
+          }
+        }
+      },
+      "post": {
+        "summary": "Add artisan to favourites",
+        "description": "Saves an eligible artisan to the authenticated customer's favourites. Only approved artisans with verified email addresses can be saved. Duplicate favourites are not permitted.",
+        "tags": [
+          "Customer"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "artisan_id"
+                ],
+                "properties": {
+                  "artisan_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "example": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Artisan added to favourites successfully."
+          },
+          "400": {
+            "description": "Validation failed or invalid artisan ID."
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked authentication token."
+          },
+          "403": {
+            "description": "User does not have customer access or account is suspended or removed."
+          },
+          "404": {
+            "description": "Artisan not found or not eligible for public discovery."
+          },
+          "409": {
+            "description": "Artisan is already in the customer's favourites."
+          },
+          "500": {
+            "description": "Unable to add artisan to favourites."
+          }
+        }
+      }
+    },
+    "/api/customer/favourites/{artisanId}": {
+      "delete": {
+        "summary": "Remove artisan from favourites",
+        "description": "Removes an artisan from the authenticated customer's favourites. Customers can only remove their own saved artisans.",
+        "tags": [
+          "Customer"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "artisanId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "ID of the artisan profile to remove."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Artisan removed from favourites successfully."
+          },
+          "400": {
+            "description": "Invalid artisan ID."
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked authentication token."
+          },
+          "403": {
+            "description": "User does not have customer access or account is suspended or removed."
+          },
+          "404": {
+            "description": "Favourite not found."
+          },
+          "500": {
+            "description": "Unable to remove artisan from favourites."
+          }
+        }
+      }
+    },
     "/api/complaints": {
       "post": {
         "summary": "Submit a complaint",
@@ -929,6 +1713,7 @@
                   },
                   "booking_id": {
                     "type": "integer",
+                    "nullable": true,
                     "example": 12
                   },
                   "subject": {
@@ -945,6 +1730,7 @@
                   "evidence_url": {
                     "type": "string",
                     "format": "uri",
+                    "nullable": true,
                     "example": "https://example.com/evidence.jpg"
                   }
                 }
@@ -954,19 +1740,97 @@
         },
         "responses": {
           "201": {
-            "description": "Complaint submitted successfully."
+            "description": "Complaint submitted successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Complaint submitted successfully."
+                    },
+                    "complaint": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "reported_user_id": {
+                          "type": "integer"
+                        },
+                        "booking_id": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "subject": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": "string"
+                        },
+                        "evidence_url": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "status": {
+                          "type": "string",
+                          "example": "open"
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
-            "description": "Validation error or invalid complaint participants."
+            "description": "Validation error or invalid complaint participants.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Authentication required."
+            "description": "Authentication required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationError"
+                }
+              }
+            }
           },
           "403": {
-            "description": "User role not permitted."
+            "description": "User role not permitted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationError"
+                }
+              }
+            }
           },
           "500": {
-            "description": "Unable to submit complaint."
+            "description": "Unable to submit complaint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1041,6 +1905,31 @@
                             "type": "string",
                             "nullable": true
                           },
+                          "complaint_type": {
+                            "type": "string",
+                            "enum": [
+                              "general",
+                              "completion_dispute"
+                            ]
+                          },
+                          "resolution_outcome": {
+                            "type": "string",
+                            "nullable": true,
+                            "enum": [
+                              "customer_satisfied",
+                              "artisan_must_rework",
+                              "customer_claim_rejected"
+                            ]
+                          },
+                          "resolution_notes": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "resolved_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
                           "created_at": {
                             "type": "string",
                             "format": "date-time"
@@ -1058,13 +1947,34 @@
             }
           },
           "401": {
-            "description": "Authentication required."
+            "description": "Authentication required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationError"
+                }
+              }
+            }
           },
           "403": {
-            "description": "User role not permitted."
+            "description": "User role not permitted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationError"
+                }
+              }
+            }
           },
           "500": {
-            "description": "Unable to retrieve complaints."
+            "description": "Unable to retrieve your complaints.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1508,7 +2418,37 @@
         ],
         "responses": {
           "200": {
-            "description": "Artisans retrieved successfully.",
+            "description": "Artisans retrieved successfully."
+          },
+          "500": {
+            "description": "Unable to retrieve artisans."
+          }
+        }
+      }
+    },
+    "/api/customer/artisans/{artisanId}": {
+      "get": {
+        "summary": "Get public artisan details",
+        "description": "Retrieves the public profile of an approved artisan whose email address is verified. Includes service categories, availability, portfolio images and review summary. Private account and address information are excluded.\n",
+        "tags": [
+          "Artisan Search"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "artisanId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Unique artisan profile ID.",
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Artisan details retrieved successfully.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1518,76 +2458,233 @@
                       "type": "boolean",
                       "example": true
                     },
-                    "count": {
-                      "type": "integer",
-                      "example": 2
+                    "artisan": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "business_name": {
+                          "type": "string",
+                          "example": "Kay Sleek Concept"
+                        },
+                        "bio": {
+                          "type": "string"
+                        },
+                        "years_of_experience": {
+                          "type": "integer",
+                          "example": 5
+                        },
+                        "location": {
+                          "type": "string",
+                          "example": "Ikorodu, Lagos"
+                        },
+                        "service_categories": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "service_description": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "availability": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "day_of_week": {
+                                "type": "string"
+                              },
+                              "start_time": {
+                                "type": "string"
+                              },
+                              "end_time": {
+                                "type": "string"
+                              },
+                              "is_available": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        },
+                        "portfolio": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "image_url": {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              "created_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        },
+                        "total_reviews": {
+                          "type": "string",
+                          "example": "1"
+                        },
+                        "average_rating": {
+                          "type": "string",
+                          "example": "5.00"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid artisan ID."
+          },
+          "404": {
+            "description": "Artisan not found or not publicly eligible."
+          },
+          "500": {
+            "description": "Unable to retrieve artisan details."
+          }
+        }
+      }
+    },
+    "/api/customer/artisans/{artisanId}/reviews": {
+      "get": {
+        "summary": "Get public artisan reviews",
+        "description": "Retrieves paginated customer reviews for an approved artisan whose email address is verified. Includes overall review count and average rating, independent of the requested page.\n",
+        "tags": [
+          "Artisan Search"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "artisanId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Unique artisan profile ID.",
+            "example": 1
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "description": "Page number."
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10
+            },
+            "description": "Number of reviews per page."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Artisan reviews retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
                     },
-                    "artisans": {
+                    "summary": {
+                      "type": "object",
+                      "properties": {
+                        "total_reviews": {
+                          "type": "integer",
+                          "example": 25
+                        },
+                        "average_rating": {
+                          "type": "number",
+                          "example": 4.6
+                        }
+                      }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "properties": {
+                        "current_page": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "example": 10
+                        },
+                        "total_records": {
+                          "type": "integer",
+                          "example": 25
+                        },
+                        "total_pages": {
+                          "type": "integer",
+                          "example": 3
+                        },
+                        "has_next_page": {
+                          "type": "boolean",
+                          "example": true
+                        },
+                        "has_previous_page": {
+                          "type": "boolean",
+                          "example": false
+                        }
+                      }
+                    },
+                    "reviews": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
                           "id": {
-                            "type": "integer",
-                            "example": 1
+                            "type": "integer"
                           },
-                          "business_name": {
-                            "type": "string",
-                            "example": "Kay Sleek Concept"
+                          "rating": {
+                            "type": "integer"
                           },
-                          "bio": {
+                          "comment": {
                             "type": "string",
                             "nullable": true
                           },
-                          "years_of_experience": {
-                            "type": "integer",
-                            "example": 5
-                          },
-                          "location": {
+                          "created_at": {
                             "type": "string",
-                            "example": "Ikorodu"
+                            "format": "date-time"
                           },
-                          "verification_status": {
-                            "type": "string",
-                            "example": "approved"
-                          },
-                          "listing_priority": {
-                            "type": "integer",
-                            "example": 3
-                          },
-                          "service_categories": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            },
-                            "example": [
-                              "Plumbing",
-                              "Electrical"
-                            ]
-                          },
-                          "availability": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "day_of_week": {
-                                  "type": "string",
-                                  "example": "Monday"
-                                },
-                                "start_time": {
-                                  "type": "string",
-                                  "example": "09:00:00"
-                                },
-                                "end_time": {
-                                  "type": "string",
-                                  "example": "17:00:00"
-                                },
-                                "is_available": {
-                                  "type": "boolean",
-                                  "example": true
-                                }
-                              }
-                            }
+                          "customer_name": {
+                            "type": "string"
                           }
                         }
                       }
@@ -1597,8 +2694,14 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid artisan ID or pagination parameters."
+          },
+          "404": {
+            "description": "Artisan not found or not publicly eligible."
+          },
           "500": {
-            "description": "Unable to retrieve artisans."
+            "description": "Unable to retrieve artisan reviews."
           }
         }
       }
@@ -1606,6 +2709,7 @@
     "/api/artisan/dashboard": {
       "get": {
         "summary": "Get artisan dashboard",
+        "description": "Returns booking statistics, services, portfolio images, reviews, average rating, verification status and unread notifications for the authenticated artisan.",
         "tags": [
           "Artisan"
         ],
@@ -1616,13 +2720,43 @@
         ],
         "responses": {
           "200": {
-            "description": "Artisan dashboard retrieved successfully"
+            "description": "Artisan dashboard retrieved successfully.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "message": "Artisan dashboard retrieved successfully.",
+                  "dashboard": {
+                    "artisan_profile_id": 5,
+                    "business_name": "Kay Sleek Concept",
+                    "verification_status": "approved",
+                    "total_bookings": 10,
+                    "pending_bookings": 2,
+                    "accepted_bookings": 1,
+                    "declined_bookings": 1,
+                    "in_progress_bookings": 1,
+                    "awaiting_customer_confirmation": 1,
+                    "completion_disputed": 0,
+                    "completed_bookings": 3,
+                    "cancelled_bookings": 1,
+                    "total_services": 2,
+                    "total_portfolio_images": 4,
+                    "total_reviews": 3,
+                    "average_rating": 4.67,
+                    "unread_notifications": 2
+                  }
+                }
+              }
+            }
           },
           "401": {
-            "description": "Authentication required"
+            "description": "Missing, invalid, expired or revoked authentication token."
           },
           "403": {
-            "description": "Artisan access required"
+            "description": "User does not have artisan access or account is suspended or removed."
+          },
+          "500": {
+            "description": "Failed to retrieve artisan dashboard."
           }
         }
       }
@@ -2009,7 +3143,7 @@
     "/api/artisan/bookings/{bookingId}/status": {
       "put": {
         "summary": "Update booking status",
-        "description": "Permitted transitions are accepted to in_progress, and in_progress to completed.",
+        "description": "Permitted transitions are accepted to in_progress, and in_progress to awaiting_customer_confirmation. Artisans cannot directly mark bookings as completed.",
         "tags": [
           "Artisan"
         ],
@@ -2043,7 +3177,7 @@
                     "type": "string",
                     "enum": [
                       "in_progress",
-                      "completed"
+                      "awaiting_customer_confirmation"
                     ],
                     "example": "in_progress"
                   }
@@ -2154,6 +3288,136 @@
         }
       }
     },
+    "/api/artisan/portfolio": {
+      "get": {
+        "summary": "Get artisan portfolio images",
+        "description": "Retrieves portfolio images belonging to the authenticated artisan.",
+        "tags": [
+          "Artisan"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Portfolio retrieved successfully"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Artisan access required"
+          },
+          "500": {
+            "description": "Failed to retrieve portfolio"
+          }
+        }
+      },
+      "post": {
+        "summary": "Upload artisan portfolio images",
+        "description": "Uploads up to 10 portfolio images per request. Accepted formats are JPG, PNG and WEBP. Each image must not exceed 1 MB.",
+        "tags": [
+          "Artisan"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "images"
+                ],
+                "properties": {
+                  "images": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Portfolio images uploaded successfully"
+          },
+          "400": {
+            "description": "No images supplied or invalid image format"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Artisan access required"
+          },
+          "404": {
+            "description": "Artisan profile not found"
+          },
+          "500": {
+            "description": "Failed to upload portfolio images"
+          }
+        }
+      }
+    },
+    "/api/artisan/portfolio/{imageId}": {
+      "delete": {
+        "summary": "Delete an artisan portfolio image",
+        "description": "Deletes a portfolio image belonging to the authenticated artisan and removes its Cloudinary asset.",
+        "tags": [
+          "Artisan"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "imageId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Portfolio image ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Portfolio image deleted successfully"
+          },
+          "400": {
+            "description": "Invalid portfolio image ID"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Artisan access required"
+          },
+          "404": {
+            "description": "Portfolio image not found"
+          },
+          "500": {
+            "description": "Failed to delete portfolio image"
+          }
+        }
+      }
+    },
     "/api/artisan/verification": {
       "post": {
         "summary": "Submit artisan verification documents",
@@ -2248,8 +3512,8 @@
     },
     "/api/admin/dashboard": {
       "get": {
-        "summary": "Get admin dashboard",
-        "description": "Returns the HomeTrust admin dashboard welcome message.",
+        "summary": "Get admin dashboard metrics",
+        "description": "Retrieves platform-wide HomeTrust metrics covering users, artisan verification, bookings, complaints, reviews, payments, subscriptions, featured listings, and unread notifications. Payment totals include successful payments only and do not represent net revenue.\n",
         "tags": [
           "Admin"
         ],
@@ -2260,15 +3524,224 @@
         ],
         "responses": {
           "200": {
-            "description": "Admin dashboard retrieved successfully.",
+            "description": "Admin dashboard metrics retrieved successfully.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
                     "message": {
                       "type": "string",
-                      "example": "Welcome to the HomeTrust Admin Dashboard."
+                      "example": "Admin dashboard retrieved successfully."
+                    },
+                    "dashboard": {
+                      "type": "object",
+                      "properties": {
+                        "total_users": {
+                          "type": "integer",
+                          "example": 16
+                        },
+                        "total_customers": {
+                          "type": "integer",
+                          "example": 10
+                        },
+                        "total_artisans": {
+                          "type": "integer",
+                          "example": 5
+                        },
+                        "total_admins": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "active_users": {
+                          "type": "integer",
+                          "example": 16
+                        },
+                        "suspended_users": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "removed_users": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "verified_users": {
+                          "type": "integer",
+                          "example": 8
+                        },
+                        "unverified_users": {
+                          "type": "integer",
+                          "example": 8
+                        },
+                        "total_artisan_profiles": {
+                          "type": "integer",
+                          "example": 3
+                        },
+                        "pending_artisan_profiles": {
+                          "type": "integer",
+                          "example": 2
+                        },
+                        "approved_artisan_profiles": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "rejected_artisan_profiles": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "pending_verification_submissions": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "total_bookings": {
+                          "type": "integer",
+                          "example": 5
+                        },
+                        "pending_bookings": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "accepted_bookings": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "declined_bookings": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "in_progress_bookings": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "awaiting_customer_confirmation": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "completion_disputed": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "completed_bookings": {
+                          "type": "integer",
+                          "example": 3
+                        },
+                        "cancelled_bookings": {
+                          "type": "integer",
+                          "example": 2
+                        },
+                        "total_complaints": {
+                          "type": "integer",
+                          "example": 4
+                        },
+                        "open_complaints": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "complaints_under_review": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "closed_complaints": {
+                          "type": "integer",
+                          "example": 4
+                        },
+                        "general_complaints": {
+                          "type": "integer",
+                          "example": 3
+                        },
+                        "completion_dispute_complaints": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "total_reviews": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "average_rating": {
+                          "type": "string",
+                          "example": "5.00"
+                        },
+                        "total_payments": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "successful_payments": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "pending_payments": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "failed_payments": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "total_successful_payment_amount": {
+                          "type": "string",
+                          "example": "7500.00"
+                        },
+                        "successful_subscription_amount": {
+                          "type": "string",
+                          "example": "7500.00"
+                        },
+                        "successful_verification_amount": {
+                          "type": "string",
+                          "example": "0.00"
+                        },
+                        "successful_featured_listing_amount": {
+                          "type": "string",
+                          "example": "0.00"
+                        },
+                        "total_subscriptions": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "active_subscriptions": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "expired_subscriptions": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "cancelled_subscriptions": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "active_standard_subscriptions": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "active_premium_subscriptions": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "total_featured_listings": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "pending_featured_listings": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "active_featured_listings": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "expired_featured_listings": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "unread_notifications": {
+                          "type": "integer",
+                          "example": 1
+                        }
+                      }
                     }
                   }
                 }
@@ -2280,6 +3753,9 @@
           },
           "403": {
             "description": "Admin access required."
+          },
+          "500": {
+            "description": "Failed to retrieve admin dashboard metrics."
           }
         }
       }
@@ -2365,13 +3841,34 @@
             }
           },
           "401": {
-            "description": "Authentication required."
+            "description": "Authentication required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationError"
+                }
+              }
+            }
           },
           "403": {
-            "description": "Admin access required."
+            "description": "Admin access required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationError"
+                }
+              }
+            }
           },
           "500": {
-            "description": "Unable to retrieve pending verifications."
+            "description": "Unable to retrieve pending verifications.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2446,19 +3943,54 @@
             }
           },
           "400": {
-            "description": "Invalid verification ID."
+            "description": "Invalid verification ID.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Authentication required."
+            "description": "Authentication required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationError"
+                }
+              }
+            }
           },
           "403": {
-            "description": "Admin access required."
+            "description": "Admin access required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationError"
+                }
+              }
+            }
           },
           "404": {
-            "description": "Verification submission not found."
+            "description": "Verification submission not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "Unable to retrieve verification documents."
+            "description": "Unable to retrieve verification documents or required document metadata is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2536,22 +4068,64 @@
             }
           },
           "400": {
-            "description": "Invalid status or missing rejection reason."
+            "description": "Invalid status or missing rejection reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Authentication required."
+            "description": "Authentication required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationError"
+                }
+              }
+            }
           },
           "403": {
-            "description": "Admin access required."
+            "description": "Admin access required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationError"
+                }
+              }
+            }
           },
           "404": {
-            "description": "Verification submission not found."
+            "description": "Verification submission not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "409": {
-            "description": "Verification has already been reviewed."
+            "description": "Verification has already been reviewed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
-            "description": "Unable to review verification submission."
+            "description": "Unable to review verification submission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2631,6 +4205,31 @@
                             "type": "string",
                             "nullable": true
                           },
+                          "complaint_type": {
+                            "type": "string",
+                            "enum": [
+                              "general",
+                              "completion_dispute"
+                            ]
+                          },
+                          "resolution_outcome": {
+                            "type": "string",
+                            "nullable": true,
+                            "enum": [
+                              "customer_satisfied",
+                              "artisan_must_rework",
+                              "customer_claim_rejected"
+                            ]
+                          },
+                          "resolution_notes": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "resolved_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
                           "created_at": {
                             "type": "string",
                             "format": "date-time"
@@ -2648,13 +4247,34 @@
             }
           },
           "401": {
-            "description": "Authentication required."
+            "description": "Authentication required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationError"
+                }
+              }
+            }
           },
           "403": {
-            "description": "Admin access required."
+            "description": "Admin access required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationError"
+                }
+              }
+            }
           },
           "500": {
-            "description": "Unable to retrieve complaints."
+            "description": "Unable to retrieve complaints.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2750,7 +4370,442 @@
             }
           },
           "400": {
-            "description": "Invalid complaint ID or request body."
+            "description": "Invalid complaint ID or request body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Admin access required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Complaint not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Complaint has already been resolved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unable to resolve complaint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/complaints/{complaintId}/resolve-completion-dispute": {
+      "put": {
+        "summary": "Record completion dispute investigation outcome",
+        "description": "Records the outcome of a completion-dispute investigation. The complaint remains open pending customer confirmation. An artisan_must_rework outcome returns the booking to in_progress.",
+        "tags": [
+          "Admin - Complaints"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "complaintId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "resolution_outcome",
+                  "resolution_notes"
+                ],
+                "properties": {
+                  "resolution_outcome": {
+                    "type": "string",
+                    "enum": [
+                      "customer_satisfied",
+                      "artisan_must_rework",
+                      "customer_claim_rejected"
+                    ],
+                    "example": "artisan_must_rework"
+                  },
+                  "resolution_notes": {
+                    "type": "string",
+                    "minLength": 10,
+                    "example": "Artisan must revisit the property and complete the agreed repair."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Completion dispute investigation recorded successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Completion dispute investigation recorded successfully."
+                    },
+                    "complaint": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "booking_id": {
+                          "type": "integer"
+                        },
+                        "complaint_type": {
+                          "type": "string",
+                          "example": "completion_dispute"
+                        },
+                        "status": {
+                          "type": "string",
+                          "example": "open"
+                        },
+                        "resolution_outcome": {
+                          "type": "string",
+                          "enum": [
+                            "customer_satisfied",
+                            "artisan_must_rework",
+                            "customer_claim_rejected"
+                          ]
+                        },
+                        "resolution_notes": {
+                          "type": "string"
+                        },
+                        "resolved_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "updated_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or booking status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Admin access required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Complaint or associated booking not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unable to resolve completion dispute.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/complaints/{complaintId}/investigation-history": {
+      "get": {
+        "summary": "Get completion dispute investigation history",
+        "description": "Retrieves all administrative investigation decisions for a completion dispute in chronological order.",
+        "tags": [
+          "Admin - Complaints"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "complaintId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Investigation history retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "complaint_id": {
+                      "type": "integer",
+                      "example": 4
+                    },
+                    "total": {
+                      "type": "integer",
+                      "example": 2
+                    },
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "complaint_id": {
+                            "type": "integer"
+                          },
+                          "resolution_outcome": {
+                            "type": "string",
+                            "enum": [
+                              "customer_satisfied",
+                              "artisan_must_rework",
+                              "customer_claim_rejected"
+                            ]
+                          },
+                          "resolution_notes": {
+                            "type": "string"
+                          },
+                          "investigated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid complaint ID or complaint type.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Admin access required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Complaint not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unable to retrieve investigation history.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/users": {
+      "get": {
+        "summary": "Retrieve users",
+        "description": "Retrieves users with pagination and optional filters for role, account status, email verification and search.",
+        "tags": [
+          "Admin - User Management"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10
+            }
+          },
+          {
+            "in": "query",
+            "name": "role",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer",
+                "artisan",
+                "admin"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "account_status",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "suspended",
+                "removed"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "is_email_verified",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "description": "Search by full name, email or phone number.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Users retrieved successfully."
+          },
+          "400": {
+            "description": "Invalid query parameters."
           },
           "401": {
             "description": "Authentication required."
@@ -2758,14 +4813,79 @@
           "403": {
             "description": "Admin access required."
           },
+          "500": {
+            "description": "Internal server error."
+          }
+        }
+      }
+    },
+    "/api/admin/users/{userId}/status": {
+      "put": {
+        "summary": "Activate or suspend a user",
+        "description": "Updates a user's account status and increments their token version to invalidate existing sessions. Administrators cannot change their own account status. Removed accounts cannot be reactivated through this endpoint.",
+        "tags": [
+          "Admin - User Management"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "account_status"
+                ],
+                "properties": {
+                  "account_status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "suspended"
+                    ],
+                    "example": "suspended"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "User account status updated successfully."
+          },
+          "400": {
+            "description": "Invalid user ID or request body."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Admin access required or attempt to change own account status."
+          },
           "404": {
-            "description": "Complaint not found."
+            "description": "User not found."
           },
           "409": {
-            "description": "Complaint has already been resolved."
+            "description": "Account is already in the requested status or has been removed."
           },
           "500": {
-            "description": "Unable to resolve complaint."
+            "description": "Internal server error."
           }
         }
       }
@@ -2781,8 +4901,12 @@
       "description": "Service category management"
     },
     {
+      "name": "Messaging",
+      "description": "Booking-based customer and artisan messaging"
+    },
+    {
       "name": "Customer",
-      "description": "Customer dashboard, bookings and reviews"
+      "description": "Customer dashboard, bookings, reviews, profiles and favourites"
     },
     {
       "name": "Authentication",
@@ -2790,7 +4914,7 @@
     },
     {
       "name": "Artisan Search",
-      "description": "Public artisan discovery and search"
+      "description": "Public artisan discovery, profiles and reviews"
     },
     {
       "name": "Artisan",

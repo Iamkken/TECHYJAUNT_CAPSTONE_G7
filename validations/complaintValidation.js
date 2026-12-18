@@ -19,7 +19,23 @@ const resolveComplaintSchema = Joi.object({
         .required()
 });
 
+const completionDisputeResolutionSchema = Joi.object({
+    resolution_outcome: Joi.string()
+        .valid(
+            'customer_satisfied',
+            'artisan_must_rework',
+            'customer_claim_rejected'
+        )
+        .required(),
+
+    resolution_notes: Joi.string()
+        .trim()
+        .min(10)
+        .required()
+});
+
 module.exports = {
     complaintSchema,
-    resolveComplaintSchema
+    resolveComplaintSchema,
+    completionDisputeResolutionSchema
 };

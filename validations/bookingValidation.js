@@ -9,4 +9,21 @@ const bookingSchema = Joi.object({
     preferred_date: Joi.date().iso().min('now').required()
 });
 
-module.exports = { bookingSchema };
+const completionDisputeSchema = Joi.object({
+    description: Joi.string().trim().min(10).required(),
+    evidence_url: Joi.string().uri().optional()
+});
+
+const cancellationSchema = Joi.object({
+    reason: Joi.string()
+        .trim()
+        .min(5)
+        .max(500)
+        .required()
+});
+
+module.exports = {
+    bookingSchema,
+    completionDisputeSchema,
+    cancellationSchema
+};

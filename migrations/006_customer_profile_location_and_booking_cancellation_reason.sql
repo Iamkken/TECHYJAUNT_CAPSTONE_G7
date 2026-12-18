@@ -1,0 +1,6 @@
+ALTER TABLE users
+ADD COLUMN city VARCHAR(100),
+ADD COLUMN area VARCHAR(100);
+
+ALTER TABLE bookings
+ADD COLUMN cancellation_reason TEXT;
